@@ -110,7 +110,10 @@ def download_tcgcsv(http: Http):
 
 
 def download_ygoprodeck(http: Http, page_size: int = 2000) -> list[dict]:
+    """Cartas únicas por `id`. Una página sin ninguna carta nueva es un error:
+    una API que ignorara `offset` devolvería siete veces la primera página."""
     cards: list[dict] = []
+    seen: set[int] = set()
     total = None
     while total is None or len(cards) < total:
         url = f"{config.YGOPRODECK_BASE}/cardinfo.php?misc=yes&num={page_size}&offset={len(cards)}"
@@ -122,7 +125,16 @@ def download_ygoprodeck(http: Http, page_size: int = 2000) -> list[dict]:
             total = meta.get("total_rows") if isinstance(meta, dict) else None
             if not isinstance(total, int):
                 raise FetchError(f"{url} no trae meta.total_rows")
-        cards.extend(page["data"])
+        before = len(cards)
+        for card in page["data"]:
+            card_id = card.get("id") if isinstance(card, dict) else None
+            if not isinstance(card_id, int):
+                raise FetchError(f"{url} trae una carta sin id")
+            if card_id not in seen:
+                seen.add(card_id)
+                cards.append(card)
+        if len(cards) == before:
+            raise FetchError(f"{url} no trae ninguna carta nueva")
     return cards
 
 

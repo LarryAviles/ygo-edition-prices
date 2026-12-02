@@ -171,7 +171,7 @@ class SourcesTest(unittest.TestCase):
                     download_tcgcsv(http)
 
     def test_ygoprodeck_pages_until_total_rows(self):
-        cards = [{"name": f"C{i}"} for i in range(3)]
+        cards = [{"id": 100 + i, "name": f"C{i}"} for i in range(3)]
         meta = {"total_rows": 3}
         http, opener, _ = make_http(
             {
@@ -181,6 +181,50 @@ class SourcesTest(unittest.TestCase):
         )
         self.assertEqual(download_ygoprodeck(http, page_size=2), cards)
         self.assertEqual(opener.urls, [f"{YGO}&num=2&offset=0", f"{YGO}&num=2&offset=2"])
+
+    def test_a_ygoprodeck_page_that_brings_no_new_card_is_an_error(self):
+        # Una API que ignora offset devuelve siempre la primera página.
+        cards = [{"id": 100 + i, "name": f"C{i}"} for i in range(6)]
+        first = (200, js({"data": cards[:2], "meta": {"total_rows": 6}}))
+        http, opener, _ = make_http(
+            {f"{YGO}&num=2&offset=0": [first], f"{YGO}&num=2&offset=2": [first], f"{YGO}&num=2&offset=4": [first]}
+        )
+        with self.assertRaises(FetchError):
+            download_ygoprodeck(http, page_size=2)
+        self.assertEqual(opener.urls, [f"{YGO}&num=2&offset=0", f"{YGO}&num=2&offset=2"])
+
+    def test_ygoprodeck_cards_are_unique_by_id(self):
+        cards = [{"id": 100 + i, "name": f"C{i}"} for i in range(4)]
+        meta = {"total_rows": 4}
+        http, _, _ = make_http(
+            {
+                f"{YGO}&num=2&offset=0": [(200, js({"data": cards[:2], "meta": meta}))],
+                f"{YGO}&num=2&offset=2": [(200, js({"data": cards[1:3], "meta": meta}))],
+                f"{YGO}&num=2&offset=3": [(200, js({"data": cards[3:], "meta": meta}))],
+            }
+        )
+        self.assertEqual(download_ygoprodeck(http, page_size=2), cards)
+
+    def test_a_ygoprodeck_card_without_an_id_is_an_error(self):
+        for card in ({"name": "C0"}, {"id": None, "name": "C0"}, "C0"):
+            with self.subTest(card=card):
+                http, _, _ = make_http(
+                    {f"{YGO}&num=2&offset=0": [(200, js({"data": [card], "meta": {"total_rows": 1}}))]}
+                )
+                with self.assertRaises(FetchError):
+                    download_ygoprodeck(http, page_size=2)
+
+    def test_an_empty_ygoprodeck_page_is_an_error(self):
+        cards = [{"id": 100 + i, "name": f"C{i}"} for i in range(2)]
+        meta = {"total_rows": 3}
+        http, _, _ = make_http(
+            {
+                f"{YGO}&num=2&offset=0": [(200, js({"data": cards, "meta": meta}))],
+                f"{YGO}&num=2&offset=2": [(200, js({"data": [], "meta": meta}))],
+            }
+        )
+        with self.assertRaises(FetchError):
+            download_ygoprodeck(http, page_size=2)
 
     def test_a_ygoprodeck_page_without_data_is_an_error(self):
         http, _, _ = make_http(
