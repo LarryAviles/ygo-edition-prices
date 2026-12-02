@@ -21,7 +21,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Solo en el repo original: un fork con Actions habilitado no debe hacer la
+  # descarga diaria con el User-Agent de este proyecto. deploy depende de la
+  # salida de build y keepalive repite la condición.
   build:
+    if: github.repository_owner == 'LarryAviles'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
@@ -32,7 +36,7 @@ jobs:
       - name: Pruebas
         run: python3 -m unittest discover -s tests
 
-      # Antes de la descarga: si Pages está mal configurado, la corrida falla
+      # Antes de la descarga: si Pages no está habilitado, la corrida falla
       # sin haber hecho ni una petición a TCGCSV.
       - name: Configurar Pages
         uses: actions/configure-pages@v6
@@ -85,12 +89,12 @@ jobs:
         uses: actions/deploy-pages@v5
 
   # Mantiene activo el horario (regla de los 60 días; ver el README). Corre en
-  # toda corrida programada, haya publicado o no y aunque build haya fallado.
-  # Con needs: build y !cancelled() corre tras un build fallido; en una corrida
-  # manual no corre.
+  # toda corrida, programada o manual, haya publicado o no y aunque build haya
+  # fallado: con needs: build y !cancelled() corre tras un build fallido. En un
+  # fork no corre.
   keepalive:
     needs: build
-    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    if: ${{ !cancelled() && github.repository_owner == 'LarryAviles' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
