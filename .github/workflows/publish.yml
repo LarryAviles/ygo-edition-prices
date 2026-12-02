@@ -1,0 +1,89 @@
+name: Publicar precios
+
+on:
+  schedule:
+    - cron: "30 21 * * *"
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Descargar y publicar aunque el sello de TCGCSV no haya cambiado"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      published: ${{ steps.prices.outputs.published }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pruebas
+        run: python3 -m unittest discover -s tests
+
+      # Antes de la descarga: si Pages está mal configurado, la corrida falla
+      # sin haber hecho ni una petición a TCGCSV.
+      - name: Configurar Pages
+        uses: actions/configure-pages@v6
+
+      - name: Descargar, cruzar y generar los archivos
+        id: prices
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+        run: |
+          if [ "$FORCE" = "true" ]; then
+            python3 -m ygoprices --out site --force
+          else
+            python3 -m ygoprices --out site
+          fi
+
+      - name: Resumen
+        if: steps.prices.outputs.published == 'true'
+        run: cat site/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Subir las ediciones sin cruzar
+        if: steps.prices.outputs.published == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: unmatched
+          path: site/unmatched.tsv
+
+      - name: Dejar solo v1/ en lo que se publica
+        if: steps.prices.outputs.published == 'true'
+        run: rm -f site/summary.md site/unmatched.tsv
+
+      - name: Subir el artefacto de Pages
+        if: steps.prices.outputs.published == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      # Mantiene activo el horario (regla de los 60 días). Ver el README.
+      - name: Mantener vivo el workflow
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "/repos/${{ github.repository }}/actions/workflows/publish.yml/enable"
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.published == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
