@@ -54,7 +54,7 @@ def match_editions(cards: list[dict], products: list[Product]) -> MatchResult:
 
     for card in cards:
         editions = _sets(card)
-        listings_per_code = Counter(e["set_code"] for e in editions)
+        listings_per_code = Counter(e["set_code"].strip().upper() for e in editions)
         card_name = norm_name(card["name"])
         for edition in editions:
             code, rarity = edition["set_code"], edition["set_rarity"]
@@ -67,7 +67,8 @@ def match_editions(cards: list[dict], products: list[Product]) -> MatchResult:
             if len(names_by_key[(code, rarity)]) > 1:
                 reject("shared_key")
                 continue
-            with_code = by_code.get(code.strip().upper())
+            key = code.strip().upper()
+            with_code = by_code.get(key)
             if not with_code:
                 reject("no_code")
                 continue
@@ -83,7 +84,7 @@ def match_editions(cards: list[dict], products: list[Product]) -> MatchResult:
                 aliases = RARITY_ALIASES.get(wanted, ())
                 hit = [p for p in named if norm_rarity(p.rarity) in aliases]
                 how = "alias"
-            if not hit and listings_per_code[code] == 1 and len({norm_rarity(p.rarity) for p in named}) == 1:
+            if not hit and listings_per_code[key] == 1 and len({norm_rarity(p.rarity) for p in named}) == 1:
                 hit = named
                 how = "single"
             if not hit:

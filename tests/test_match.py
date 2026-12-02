@@ -92,3 +92,9 @@ class MatchTest(unittest.TestCase):
         result = match_editions([ygo_card(ASH, [("A-EN001", "Common"), ("B-EN001", "Common")])], [product(1, ASH, "A-EN001", "Common")])
         s = result.stats
         self.assertEqual(s["editions"], s["exact"] + s["alias"] + s["single"] + s["no_code"] + s["name_mismatch"] + s["no_rarity"] + s["shared_key"])
+
+    def test_the_single_candidate_counts_codes_without_case_or_spaces(self):
+        result = match_editions([ygo_card(ASH, [("psv-088", "2"), ("PSV-088", "3")])],
+                                [product(1, ASH, "PSV-088", "Common")])
+        self.assertEqual(ids(result), {})
+        self.assertEqual([u[3] for u in result.unmatched], ["no_rarity", "no_rarity"])
