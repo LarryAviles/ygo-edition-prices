@@ -15,7 +15,6 @@ permissions:
   contents: read
   pages: write
   id-token: write
-  actions: write
 
 concurrency:
   group: publish
@@ -70,13 +69,6 @@ jobs:
         with:
           path: site
 
-      # Mantiene activo el horario (regla de los 60 días). Ver el README.
-      - name: Mantener vivo el workflow
-        if: ${{ !cancelled() && github.event_name == 'schedule' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api --method PUT "/repos/${{ github.repository }}/actions/workflows/publish.yml/enable"
-
   deploy:
     needs: build
     if: needs.build.outputs.published == 'true'
@@ -87,3 +79,35 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # Mantiene activo el horario (regla de los 60 días; ver el README). Corre en
+  # toda corrida programada, haya publicado o no y aunque build haya fallado.
+  # Con needs: build y !cancelled() corre tras un build fallido; en una corrida
+  # manual no corre.
+  keepalive:
+    needs: build
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - name: Volver a habilitar el workflow por la API
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "/repos/${{ github.repository }}/actions/workflows/publish.yml/enable"
+
+      - uses: actions/checkout@v7
+
+      - name: Latido en la rama heartbeat (un solo commit, push forzado)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan heartbeat
+          git rm -rf --quiet .
+          date -u +%Y-%m-%dT%H:%M:%SZ > heartbeat.txt
+          git add heartbeat.txt
+          git commit -m "Latido del trabajo programado"
+          git push --force origin heartbeat

@@ -70,7 +70,12 @@ y <https://docs.github.com/en/actions/how-tos/manage-workflow-runs/disable-and-e
 "In a public repository, scheduled workflows are automatically disabled when no repository activity has occurred in 60 days."
 
 Las páginas no dicen qué cuenta como actividad ni si llamar a
-`PUT /repos/{owner}/{repo}/actions/workflows/{workflow_id}/enable` reinicia ese plazo. El último paso del workflow hace esa llamada en cada corrida programada, porque otros proyectos la usan con ese fin, pero **su efecto no está confirmado por la documentación de GitHub**. Un commit en el repositorio es lo único documentado como actividad. Pendiente: revisar alrededor del 2027-02-01 que el horario siga activo.
+`PUT /repos/{owner}/{repo}/actions/workflows/{workflow_id}/enable` reinicia ese plazo. Por eso, en cada corrida programada el job `keepalive` usa dos mecanismos:
+
+1. La llamada a esa API. Otros proyectos la usan con ese fin, pero **su efecto no está confirmado por la documentación de GitHub**.
+2. Un latido: un commit con la hora actual en la rama `heartbeat`, reemplazado con push forzado en cada corrida. Es un push real, que sí es actividad del repositorio según la regla citada.
+
+Ninguno de los dos se puede verificar hasta que pasen 60 días. La rama `heartbeat` existe solo para esto y siempre tiene un único commit; nunca se toca `main`. Pendiente: revisar alrededor del 2027-02-01 que el horario siga activo.
 
 ## Licencia de los datos
 
