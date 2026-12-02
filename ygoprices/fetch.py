@@ -20,10 +20,12 @@ class NotFound(FetchError):
 class Http:
     def __init__(self, user_agent: str = config.USER_AGENT,
                  pause_seconds: float = config.PAUSE_SECONDS, attempts: int = 3,
-                 opener=urllib.request.urlopen, sleep=time.sleep):
+                 opener=urllib.request.urlopen, sleep=time.sleep,
+                 retry_waits: tuple[float, ...] = config.RETRY_WAITS):
         self.user_agent = user_agent
         self.pause_seconds = pause_seconds
         self.attempts = attempts
+        self.retry_waits = retry_waits
         self.opener = opener
         self.sleep = sleep
         self.requests = 0
@@ -42,7 +44,9 @@ class Http:
 
     def get(self, url: str) -> bytes:
         last_error = None
-        for _ in range(self.attempts):
+        for attempt in range(self.attempts):
+            if attempt:
+                self.sleep(self.retry_waits[min(attempt, len(self.retry_waits)) - 1])
             self.requests += 1
             try:
                 return self._once(url)

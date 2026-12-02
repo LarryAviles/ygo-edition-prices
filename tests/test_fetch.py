@@ -82,20 +82,23 @@ class HttpTest(unittest.TestCase):
         )
         self.assertEqual(http.get("https://x/a"), b"ok")
         self.assertEqual(http.requests, 3)
-        self.assertEqual(len(pauses), 3)
+        self.assertEqual(pauses, [0.15, 1.0, 0.15, 5.0, 0.15])
 
     def test_three_failures_give_up(self):
-        http, _, _ = make_http({"https://x/a": [(503, b"")] * 3})
+        http, _, pauses = make_http({"https://x/a": [(503, b"")] * 3})
         with self.assertRaises(FetchError) as caught:
             http.get("https://x/a")
         self.assertIn("https://x/a", str(caught.exception))
         self.assertEqual(http.requests, 3)
+        self.assertEqual(config.RETRY_WAITS, (1.0, 5.0))
+        self.assertEqual(pauses, [0.15, 1.0, 0.15, 5.0, 0.15])
 
     def test_not_found_is_not_retried(self):
-        http, _, _ = make_http({"https://x/a": [(404, b"")]})
+        http, _, pauses = make_http({"https://x/a": [(404, b"")]})
         with self.assertRaises(NotFound):
             http.get("https://x/a")
         self.assertEqual(http.requests, 1)
+        self.assertEqual(pauses, [0.15])
 
     def test_a_body_that_is_not_json_is_an_error(self):
         http, _, _ = make_http({"https://x/a": [(200, b"<html>")]})
