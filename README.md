@@ -2,7 +2,7 @@
 
 Un archivo diario con el precio de mercado de cada edición de las cartas de Yu-Gi-Oh, para la app Cámara de Duelo. Un workflow de GitHub Actions descarga los precios de TCGCSV y el catálogo de YGOPRODeck, cruza cada edición con su producto y publica dos archivos JSON en GitHub Pages.
 
-> Note for TCGCSV's maintainer: this is a GitHub Actions job that copies the Yu-Gi-Oh prices into two static JSON files for a hobby phone app, which never contacts TCGCSV itself. It syncs once a day, only after checking `last-updated.txt`, with a 150 ms pause between requests and its own User-Agent (`ygo-edition-prices/1.0`).
+> Note for TCGCSV's maintainer: this is a GitHub Actions job that copies the Yu-Gi-Oh prices into two static JSON files for a hobby phone app, which never contacts TCGCSV itself. It normally syncs at most once a day (a failed run is retried once, a few hours later), only after checking `last-updated.txt`, with a 150 ms pause between requests and its own User-Agent (`ygo-edition-prices/1.0 (+https://github.com/LarryAviles/ygo-edition-prices)`).
 
 Este proyecto no está afiliado a Konami ni a TCGplayer.
 
@@ -48,7 +48,7 @@ Reglas del formato:
 
 - En funcionamiento normal, una descarga completa al día como máximo. No es así los días en que una corrida falla (cada corrida después de un fallo vuelve a descargar todo) ni al usar `force`.
 - Se lee `last-updated.txt` primero. Si coincide con el `pricesAsOf` ya publicado, no se descarga nada más.
-- Pausa de 150 ms entre peticiones y `User-Agent` propio (`ygo-edition-prices/1.0`).
+- Pausa de 150 ms entre peticiones y `User-Agent` propio (`ygo-edition-prices/1.0 (+https://github.com/LarryAviles/ygo-edition-prices)`).
 - El workflow prepara Pages antes de descargar, para que, si Pages no está habilitado, la corrida falle sin haberle pedido nada a TCGCSV y no cause una segunda descarga el mismo día.
 
 ## Pruebas

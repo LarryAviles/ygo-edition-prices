@@ -67,7 +67,7 @@ class HttpTest(unittest.TestCase):
         pauses = []
         http = Http(opener=opener, sleep=pauses.append)
         self.assertEqual(http.get("https://x/a"), b"hola")
-        self.assertEqual(opener.user_agents, ["ygo-edition-prices/1.0"])
+        self.assertEqual(opener.user_agents, ["ygo-edition-prices/1.0 (+https://github.com/LarryAviles/ygo-edition-prices)"])
         self.assertEqual(pauses, [0.15])
 
     def test_gzip_bodies_are_decompressed(self):

@@ -1,4 +1,4 @@
-USER_AGENT = "ygo-edition-prices/1.0"
+USER_AGENT = "ygo-edition-prices/1.0 (+https://github.com/LarryAviles/ygo-edition-prices)"
 PAGES_BASE_URL = "https://larryaviles.github.io/ygo-edition-prices"
 TCGCSV_BASE = "https://tcgcsv.com"
 TCGCSV_CATEGORY = 2
