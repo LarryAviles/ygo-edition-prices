@@ -39,8 +39,14 @@ def _gather(args, http):
     stamp = tcgcsv_last_updated(http)
     if not args.force and published_stamp(http) == stamp:
         return None
-    groups, products, prices = download_tcgcsv(http)
+    # El catálogo va antes que TCGCSV: si YGOPRODeck falla, no se gastan
+    # las 1,323 peticiones a TCGCSV.
     cards = download_ygoprodeck(http)
+    if len(cards) < config.MIN_CARDS:
+        raise FetchError(
+            f"YGOPRODeck trajo {len(cards)} cartas (mínimo {config.MIN_CARDS}); no se descargó TCGCSV."
+        )
+    groups, products, prices = download_tcgcsv(http)
     return stamp, groups, products, prices, cards
 
 

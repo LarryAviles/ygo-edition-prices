@@ -24,8 +24,8 @@ PRODUCTS = [
 ]
 PRICES = [tcg_price(10, "1st Edition", 12.5), tcg_price(11, "1st Edition", 30.0)]
 CARDS = [
-    ygo_card("Dark Magician", [("SDY-006", "Ultra Rare")]),
-    ygo_card("Blue-Eyes White Dragon", [("SDK-001", "Ultra Rare")]),
+    {**ygo_card("Dark Magician", [("SDY-006", "Ultra Rare")]), "id": 46986414},
+    {**ygo_card("Blue-Eyes White Dragon", [("SDK-001", "Ultra Rare")]), "id": 89631139},
 ]
 
 
@@ -47,7 +47,8 @@ def network_responses(stamp_published=None):
         f"{TCG}/groups": [(200, js({"success": True, "results": GROUPS}))],
         f"{TCG}/1/products": [(200, js({"success": True, "results": PRODUCTS}))],
         f"{TCG}/1/prices": [(200, js({"success": True, "results": PRICES}))],
-        f"{YGO}&num=2000&offset=0": [(200, js({"data": CARDS, "meta": {"total_rows": 2}}))],
+        f"{YGO}&num=2000&offset=0": [(200, js({"data": CARDS[:1], "meta": {"total_rows": 2}}))],
+        f"{YGO}&num=2000&offset=1": [(200, js({"data": CARDS[1:], "meta": {"total_rows": 2}}))],
     }
     return responses
 
@@ -85,6 +86,9 @@ class RunTest(unittest.TestCase):
     def network_http(self, responses):
         opener = FakeOpener(responses)
         return Http(opener=opener, sleep=lambda seconds: None)
+
+    def no_network(self):
+        return Http(opener=explode, sleep=lambda seconds: None)
 
     def test_from_dump_writes_the_site_without_any_request(self):
         output = io.StringIO()
@@ -136,17 +140,40 @@ class RunTest(unittest.TestCase):
         self.assertIn(f"{TCG}/1/prices", output.getvalue())
         self.assertNotIn("Traceback", output.getvalue())
 
+    def test_ygoprodeck_is_downloaded_before_any_tcgcsv_group(self):
+        http = self.network_http(network_responses())
+        self.assertEqual(run(["--out", self.out], http=http, out=io.StringIO()), 0)
+        urls = http.opener.urls
+        catalog = [index for index, url in enumerate(urls) if "cardinfo.php" in url]
+        self.assertEqual(len(catalog), 2)
+        self.assertLess(max(catalog), urls.index(f"{TCG}/groups"))
+
+    def test_a_ygoprodeck_failure_never_reaches_tcgcsv_groups(self):
+        failing = network_responses()
+        failing[f"{YGO}&num=2000&offset=0"] = [(500, b"")] * 3
+        for case, responses, min_cards in (("caída", failing, 1), ("pocas cartas", network_responses(), 3)):
+            with self.subTest(case=case), mock.patch.object(config, "MIN_CARDS", min_cards):
+                http = self.network_http(responses)
+                output = io.StringIO()
+                self.assertEqual(run(["--out", self.out], http=http, out=output), 1)
+                self.assertEqual([url for url in http.opener.urls if url.startswith(TCG)], [])
+                self.assertFalse(os.path.exists(self.out))
+                self.assertIn("ygoprodeck", output.getvalue().lower())
+                self.assertEqual(len(output.getvalue().strip().splitlines()), 1)
+                self.assertEqual(self.github_lines(), [])
+
     def test_a_broken_dump_exits_with_one(self):
         os.remove(os.path.join(self.dump, "tcgcsv", "groups.json"))
         output = io.StringIO()
-        self.assertEqual(run(["--out", self.out, "--from-dump", self.dump], out=output), 1)
+        http = self.no_network()
+        self.assertEqual(run(["--out", self.out, "--from-dump", self.dump], http=http, out=output), 1)
         self.assertFalse(os.path.exists(os.path.join(self.out, "v1")))
         self.assertIn("groups.json", output.getvalue())
 
     def test_problems_write_nothing_and_exit_with_one(self):
         output = io.StringIO()
         with mock.patch.object(config, "MIN_MARKET_SHARE", 1.01):
-            code = run(["--out", self.out, "--from-dump", self.dump], out=output)
+            code = run(["--out", self.out, "--from-dump", self.dump], http=self.no_network(), out=output)
         self.assertEqual(code, 1)
         self.assertFalse(os.path.exists(os.path.join(self.out, "v1")))
         self.assertIn("precio de mercado", output.getvalue())
