@@ -1,0 +1,9 @@
+USER_AGENT = "ygo-edition-prices/1.0"
+PAGES_BASE_URL = "https://larryaviles.github.io/ygo-edition-prices"
+TCGCSV_BASE = "https://tcgcsv.com"
+TCGCSV_CATEGORY = 2
+YGOPRODECK_BASE = "https://db.ygoprodeck.com/api/v7"
+PAUSE_SECONDS = 0.15
+MIN_MARKET_SHARE = 0.90
+MIN_CARDS = 7000
+MIN_PRODUCTS = 23000
