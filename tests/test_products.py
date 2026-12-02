@@ -59,5 +59,14 @@ class LoadProductsTest(unittest.TestCase):
         self.assertEqual(loaded[0].prices, ())
         self.assertEqual(loaded[1].prices, (("Unlimited", None),))
 
+    def test_a_missing_or_blank_sub_type_is_unknown(self):
+        groups = [tcg_group(1, "Set")]
+        prods = {1: [tcg_product(10, "A", "S-EN001", "Common")]}
+        missing = tcg_price(10, "x", 1.0)
+        del missing["subTypeName"]
+        rows = [missing, tcg_price(10, None, 2.0), tcg_price(10, 7, 3.0), tcg_price(10, "  ", 4.0)]
+        loaded = load_products(groups, prods, {1: rows})
+        self.assertEqual(loaded[0].prices, (("Unknown", 100), ("Unknown", 200), ("Unknown", 300), ("Unknown", 400)))
+
     def test_a_group_without_files_contributes_nothing(self):
         self.assertEqual(load_products([tcg_group(1, "Set")], {}, {}), [])
