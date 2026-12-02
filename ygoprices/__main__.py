@@ -67,12 +67,16 @@ def run(argv: list[str], http: Http | None = None, out=sys.stdout) -> int:
         products = load_products(groups, products_by_group, prices_by_group)
         result = match_editions(cards, products)
         found = problems(result, card_count=len(cards), product_count=len(products))
+        text = summary(result)
         if found:
-            for problem in found:
-                print(problem, file=out)
+            # Sin v1/: no se publica nada, pero el resumen y la lista de
+            # ediciones sin cruzar quedan para diagnosticar.
+            text += "\n## No se publicó\n\n" + "".join(f"- {problem}\n" for problem in found)
+            _write(args.out, "summary.md", text)
+            _write(args.out, "unmatched.tsv", unmatched_tsv(result))
+            print(text, file=out)
             return 1
         latest, prices = build_files(result, stamp)
-        text = summary(result)
         _write(args.out, "v1/latest.json", latest)
         _write(args.out, "v1/prices.json", prices)
         _write(args.out, "summary.md", text)

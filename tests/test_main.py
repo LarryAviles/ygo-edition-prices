@@ -170,13 +170,23 @@ class RunTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.out, "v1")))
         self.assertIn("groups.json", output.getvalue())
 
-    def test_problems_write_nothing_and_exit_with_one(self):
+    def test_problems_leave_diagnostics_without_v1_and_exit_with_one(self):
+        write_json(os.path.join(self.dump, "tcgcsv", "groups", "1-products.json"),
+                   {"success": True, "results": PRODUCTS[:1]})
         output = io.StringIO()
         with mock.patch.object(config, "MIN_MARKET_SHARE", 1.01):
             code = run(["--out", self.out, "--from-dump", self.dump], http=self.no_network(), out=output)
         self.assertEqual(code, 1)
         self.assertFalse(os.path.exists(os.path.join(self.out, "v1")))
-        self.assertIn("precio de mercado", output.getvalue())
+        with open(os.path.join(self.out, "summary.md")) as handle:
+            text = handle.read()
+        self.assertIn("Resumen de la corrida", text)
+        self.assertIn("No se publicó", text)
+        self.assertIn("precio de mercado", text)
+        with open(os.path.join(self.out, "unmatched.tsv")) as handle:
+            self.assertEqual(handle.read(), "Blue-Eyes White Dragon\tSDK-001\tUltra Rare\tno_code\n")
+        self.assertIn(text, output.getvalue())
+        self.assertEqual(self.github_lines(), [])
 
 
 if __name__ == "__main__":

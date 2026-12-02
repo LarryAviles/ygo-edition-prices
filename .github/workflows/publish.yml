@@ -48,12 +48,16 @@ jobs:
             python3 -m ygoprices --out site
           fi
 
+      # El resumen y las ediciones sin cruzar se guardan también cuando fallan
+      # las comprobaciones previas a publicar (el paso anterior sale con 1 pero
+      # deja site/summary.md). Sin ese archivo (sello sin cambios, descarga
+      # fallida) no corren.
       - name: Resumen
-        if: steps.prices.outputs.published == 'true'
+        if: ${{ !cancelled() && hashFiles('site/summary.md') != '' }}
         run: cat site/summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Subir las ediciones sin cruzar
-        if: steps.prices.outputs.published == 'true'
+        if: ${{ !cancelled() && hashFiles('site/summary.md') != '' }}
         uses: actions/upload-artifact@v7
         with:
           name: unmatched
