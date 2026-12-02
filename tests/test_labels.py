@@ -32,7 +32,32 @@ class EditionPricesTest(unittest.TestCase):
     def test_a_product_without_market_price_keeps_its_id(self):
         self.assertEqual(edition_prices([Product(22107, "7 Completed", "S", "PSV-EN004", "Common", (("Unlimited", None),))]),
                          [["Unlimited", None, 22107]])
-        self.assertEqual(edition_prices([Product(5, "A", "S", "S-EN001", "Common", ())]), [["Sin precio", None, 5]])
+        self.assertEqual(edition_prices([Product(5, "A", "S", "S-EN001", "Common", ())]), [["No price", None, 5]])
+
+    def test_a_repeated_label_adds_the_set_parenthetical_to_every_product(self):
+        v1 = Product(161927, "Blue-Eyes White Dragon (Version 1)", "Legendary Collection Kaiba", "LCKC-EN001",
+                     "Ultra Rare", (("1st Edition", 242), ("Unlimited", 157)))
+        v2 = Product(162087, "Blue-Eyes White Dragon (Version 2)", "Legendary Collection Kaiba", "LCKC-EN001",
+                     "Ultra Rare", (("Unlimited", 1212),))
+        reprint = Product(658907, "Blue-Eyes White Dragon (Version 1)", "Legendary Collection Kaiba (2020 Date Reprint)",
+                          "LCKC-EN001", "Ultra Rare", (("Unlimited", 94),))
+        self.assertEqual(edition_prices([reprint, v2, v1]), [
+            ["1st Edition · Version 1", 242, 161927],
+            ["Unlimited · Version 1", 157, 161927],
+            ["Unlimited · Version 2", 1212, 162087],
+            ["Unlimited · Version 1, 2020 Date Reprint", 94, 658907],
+        ])
+
+    def test_several_parentheticals_in_the_name_are_joined_with_a_comma(self):
+        a = Product(1, "Ash", "S", "S-EN001", "Secret Rare", (("1st Edition", 900),))
+        b = Product(2, "Ash (Alternate Art) (Secret Rare)", "S", "S-EN001", "Secret Rare", (("1st Edition", 500),))
+        self.assertEqual([row[0] for row in edition_prices([a, b])],
+                         ["1st Edition", "1st Edition · Alternate Art, Secret Rare"])
+
+    def test_empty_parentheticals_never_leave_a_dangling_separator(self):
+        a = Product(1, "Foo ( )", "S", "S-EN001", "Common", (("Unlimited", 10),))
+        b = Product(2, "Foo ( Alternate Art )", "S", "S-EN001", "Common", (("Unlimited", 20),))
+        self.assertEqual([row[0] for row in edition_prices([a, b])], ["Unlimited", "Unlimited · Alternate Art"])
 
     def test_unknown_sub_types_go_last(self):
         p = Product(1, "A", "S", "S-EN001", "Common", (("Zeta", 3), ("Normal", 2), ("Alfa", 4), ("Limited", 1)))
